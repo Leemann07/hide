@@ -4,9 +4,12 @@
 // `CodeBlockHead` on a fence's first line and boxes the code lines in
 // `editor/theme.ts` (`.cm-md-code*`) with the same tokens.
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useInterfaceTranslation } from "../i18n/client";
 import { cn } from "../lib/utils";
+import { shouldAutoFoldCodeBlock } from "../terminalLogFolding";
+import { SmartLogView } from "./smart-log-view";
+import { Button } from "./ui/button";
 
 // Code reads at `--code-scale` of the text around it, so the mono face's wider letters keep the prose's measure, on
 // `--code-leading` in a block; the editor's theme (`editor/theme.ts`) draws its code from the same two tokens.
@@ -43,11 +46,16 @@ export function CodeBlockHead({ language, action }: { language: string | null; a
  * more of it is hidden; it never wraps.
  */
 export function CodeBlock({ code, language = null, action }: { code: string; language?: string | null; action?: ReactNode }) {
+  const { t } = useInterfaceTranslation();
+  const autoFoldable = useMemo(() => shouldAutoFoldCodeBlock(code, language), [code, language]);
+  const [foldedMode, setFoldedMode] = useState(autoFoldable);
+  const [userToggled, setUserToggled] = useState(false);
+  const showFolded = userToggled ? foldedMode : autoFoldable;
   const scroller = useRef<HTMLPreElement>(null);
   const [hidden, setHidden] = useState(false);
   useLayoutEffect(() => {
     const box = scroller.current;
-    if (!box) return undefined;
+    if (!box || showFolded) return undefined;
     const measure = () => setHidden(box.scrollLeft + box.clientWidth < box.scrollWidth - 1);
     measure();
     box.addEventListener("scroll", measure, { passive: true });
@@ -57,14 +65,40 @@ export function CodeBlock({ code, language = null, action }: { code: string; lan
       box.removeEventListener("scroll", measure);
       sized?.disconnect();
     };
-  }, [code]);
+  }, [code, showFolded]);
+  const foldToggle = autoFoldable ? (
+    <Button
+      variant="text"
+      size="inline"
+      className="text-micro text-muted-foreground hover:text-foreground"
+      data-code-block-fold-toggle={showFolded ? "folded" : "raw"}
+      onClick={() => {
+        setUserToggled(true);
+        setFoldedMode(!showFolded);
+      }}
+    >
+      {showFolded ? t("panes.logFold.viewRaw") : t("panes.logFold.viewFolded")}
+    </Button>
+  ) : null;
+  const headAction = foldToggle || action ? (
+    <span className="flex items-center gap-sm">
+      {foldToggle}
+      {action}
+    </span>
+  ) : undefined;
   return (
     // Its width is the column's, never its longest line's: an editor that sizes its content to what it holds would otherwise widen past the column.
     <div className="min-w-0 overflow-hidden rounded-sm border border-hairline bg-code-block text-foreground [contain:inline-size]" data-code-block="true">
-      <CodeBlockHead language={language} action={action} />
-      <pre ref={scroller} className={cn("m-none overflow-x-auto whitespace-pre px-md py-sm font-mono leading-(--code-leading)", CODE_SIZE, THIN_SCROLLBAR, hidden && FADE)} data-code-block-fade={hidden ? "true" : undefined}>
-        {code}
-      </pre>
+      <CodeBlockHead language={language} action={headAction} />
+      {showFolded ? (
+        <div className="p-sm" data-code-block-smart-fold="true">
+          <SmartLogView text={code} />
+        </div>
+      ) : (
+        <pre ref={scroller} className={cn("m-none overflow-x-auto whitespace-pre px-md py-sm font-mono leading-(--code-leading)", CODE_SIZE, THIN_SCROLLBAR, hidden && FADE)} data-code-block-fade={hidden ? "true" : undefined}>
+          {code}
+        </pre>
+      )}
     </div>
   );
 }

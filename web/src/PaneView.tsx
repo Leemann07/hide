@@ -5,7 +5,7 @@ import { usePaneMove } from "./PaneMoveControls";
 import { keyboardCommandOwner, keyboardInputRevision, useKeyboardOwner } from "./viewFocus";
 import type { TFunction } from "i18next";
 import { agentWithProfile, markWords } from "./agentRow";
-import { CircleAlertIcon, Columns2Icon, EllipsisIcon, GripVerticalIcon, Maximize2Icon, TerminalSquareIcon, XIcon } from "lucide-react";
+import { CircleAlertIcon, Columns2Icon, EllipsisIcon, GripVerticalIcon, ListCollapseIcon, Maximize2Icon, TerminalSquareIcon, XIcon } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useOutsidePressSurface } from "./components/ui/layer";
 import type { Actions } from "./actions";
@@ -44,6 +44,7 @@ import { useInterfaceTranslation } from "./i18n/client";
 import { modChord, TERMINAL_COPY, TERMINAL_PASTE } from "./shortcuts";
 import { conversationSleep } from "./sleep";
 import { SleepCard } from "./components/sleep-card";
+import { TerminalSmartLogOverlay } from "./components/smart-log-view";
 import type { AgentSleep, AgentStatusCode, PaneRow, RowMark, TerminalPane } from "./snapshot";
 import { PaneNoticeBody } from "./PaneNotice";
 import { caughtUp } from "./operatorFocus";
@@ -208,6 +209,8 @@ export const PaneView = memo(function PaneView({
   const [mention, setMention] = useState(false);
   // `Rename…` turns the head's title into the session's name field (docs/ui-behavior/agent-panes.md).
   const [renaming, setRenaming] = useState(false);
+  // Smart Fold overlay collapses 5+ line raw logs and highlights decisions, errors, and approvals.
+  const [smartFold, setSmartFold] = useState(false);
   const session = recordAgent ? sessionOfAgent(recordAgent) : null;
   const endRename = useCallback(() => setRenaming(false), []);
   const paneMenu = usePaneMenu(pane, title, actions, head, () => setMention(true), () => setRenaming(true));
@@ -488,6 +491,22 @@ export const PaneView = memo(function PaneView({
         {/* The zoom shows only on the pane that holds the keyboard or is pointed at, so it leads the right side: the controls
             always drawn stay at its end, and the place it keeps while hidden reads as the title's own margin (B20). */}
         {!zoomed && paneCount > 1 ? <Hint label={t("panes.menu.zoom")}><Button variant="ghost" size="icon-sm" className={`shrink-0 text-subtle-foreground hover:bg-accent ${tools} pane-head-narrow:hidden`} aria-label={t("panes.menu.zoom")} data-pane-zoom="false" disabled={moving} onClick={() => actions.toggleZoom(paneId)}><Maximize2Icon aria-hidden="true" /></Button></Hint> : null}
+        {!conversation ? (
+          <Hint label={smartFold ? t("panes.logFold.showRawTerminal") : t("panes.logFold.toggle")}>
+            <Button
+              variant={smartFold ? "secondary" : "ghost"}
+              size="icon-sm"
+              className="shrink-0 text-subtle-foreground hover:bg-accent hover:text-foreground"
+              aria-label={smartFold ? t("panes.logFold.showRawTerminal") : t("panes.logFold.toggle")}
+              aria-pressed={smartFold}
+              data-pane-log-fold-toggle={paneId}
+              disabled={moving}
+              onClick={() => setSmartFold((open) => !open)}
+            >
+              <ListCollapseIcon aria-hidden="true" />
+            </Button>
+          </Hint>
+        ) : null}
         {recordAgent?.thread_capability && recordAgent.thread_capability !== "none" ? (
           <ConversationToggle shown={selected} pending={recordAgent.thread_capability === "pending"} blocked={moving} chord={conversationChord} onToggle={() => actions.togglePaneConversation(paneId)} data-pane-conversation-toggle={paneId} />
         ) : null}
@@ -586,6 +605,7 @@ export const PaneView = memo(function PaneView({
           </button>
         ) : null}
         {/* The conversation starts under the same turn row the terminal shows, so both modes say the turn alike. */}
+        {smartFold && !conversation ? <TerminalSmartLogOverlay paneId={paneId} onClose={() => setSmartFold(false)} /> : null}
         {conversation ? <div className="absolute inset-0 z-10 flex min-h-0 min-w-0 flex-col bg-background">
           <PaneHeaderBand paneId={paneId} header={header} actions={actions} flow />
           {focused ? <FindBar actions={actions} paneId={paneId} /> : null}

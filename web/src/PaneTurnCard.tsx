@@ -18,6 +18,8 @@ import { useShellStore } from "./store";
 import { lettersBefore, peerCount } from "./turnCard";
 import { OpenAskList } from "./components/open-asks";
 import { LETTER_ARROW } from "./components/letter-mark";
+import { SmartLogView } from "./components/smart-log-view";
+import { shouldAutoFoldTurnAnswer } from "./terminalLogFolding";
 
 /** The handlers a turn card's trigger wears. */
 export type TurnCardTrigger = {
@@ -334,10 +336,9 @@ function AnswerItem({ answer, pill, read, onReadWhole, opened = false }: { answe
           <p className={cn("line-clamp-2 whitespace-pre-line [overflow-wrap:anywhere]", answer.line ? "text-muted-foreground" : "text-foreground")} data-turn-card-answer-head="true">{answer.head}</p>
         ) : null}
         {open && phase === "ready" && read?.text ? (
-          // The agent's words as Markdown, its tables and lists drawn as the
-          // PR card draws a body, with no HTML of its own.
+          // The agent's words as Markdown, or Smart Fold when raw multi-line build/package logs dominate.
           <div className="flex max-h-(--size-turn-card-answer) flex-col gap-sm overflow-y-auto text-foreground" data-turn-card-answer-whole="true">
-            {renderMarkdown(read.text)}
+            {shouldAutoFoldTurnAnswer(read.text) ? <SmartLogView text={read.text} /> : renderMarkdown(read.text)}
           </div>
         ) : null}
         {open && phase === "reading" ? <p className="text-muted-foreground">{t("paneTurn.wholeReading")}</p> : null}

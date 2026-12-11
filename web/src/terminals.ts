@@ -167,6 +167,41 @@ const AUTOSCROLL_MS = 30;
 const SCROLL_ANSWER_MS = 500;
 
 const instances = new Map<string, Instance>();
+const outputListeners = new Map<string, Set<() => void>>();
+
+/**
+ * Subscribes to post-frame notifications for one pane. No listeners means zero
+ * allocation and zero extra work on hot xterm writes.
+ */
+export function subscribeTerminalOutput(paneId: string, listener: () => void): () => void {
+  let set = outputListeners.get(paneId);
+  if (!set) {
+    set = new Set();
+    outputListeners.set(paneId, set);
+  }
+  set.add(listener);
+  return () => {
+    set.delete(listener);
+    if (set.size === 0) outputListeners.delete(paneId);
+  };
+}
+
+/** Reads at most `maxLines` recent logical lines from an active xterm buffer. */
+export function readTerminalLines(paneId: string, maxLines = 400): string[] {
+  const term = instances.get(paneId)?.term;
+  if (!term) return [];
+  const active = term.buffer.active;
+  const total = active.length;
+  const start = Math.max(0, total - maxLines);
+  const lines: string[] = [];
+  for (let i = start; i < total; i += 1) {
+    const line = active.getLine(i);
+    if (!line) continue;
+    lines.push(line.translateToString(true));
+  }
+  while (lines.length > 0 && lines[lines.length - 1]!.trim() === "") lines.pop();
+  return lines;
+}
 
 let identityCatalog: SnapshotRest | null | undefined;
 const identities = new Map<string, string>();
@@ -754,6 +789,8 @@ function afterFrame(instance: Instance) {
     recordRows(instance, instance.selection);
     drawSelection(instance, instance.selection);
   }
+  const listeners = outputListeners.get(instance.paneId);
+  if (listeners) for (const listener of listeners) listener();
 }
 
 function flushWheel(paneId: string, instance: Instance) {
