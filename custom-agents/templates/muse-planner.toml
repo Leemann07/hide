@@ -1,0 +1,65 @@
+# Muse Planner (Planning / Prompt Architecture) custom agent definition for Hide (schema 1).
+# Uses id = "muse-planner" and distinct executables to avoid colliding with Hide's
+# built-in Meta CLI manifest (`hide-agent-adapter/agents/muse.toml`).
+# Emits OSC 7501 (`\x1b]7501;app=muse-planner:state=<idle|working|blocked|done|error>\x07`)
+# for native hide-holder state tracking, with [screen] rules below as fallback.
+schema = 1
+id = "muse-planner"
+name = "Muse Planner"
+executables = ["muse-planner", "muse-plan-cli"]
+aliases = ["muse_planner", "planner"]
+hooks = "none"
+
+[start]
+args = ["--mode", "plan"]
+ready = "muse_planner_idle"
+
+[screen]
+version = "2026.12.11.1"
+min_engine_version = 2
+updated_at = "2026-12-11T00:00:00Z"
+
+[[screen.rules]]
+id = "muse_planner_blocked"
+state = "blocked"
+priority = 950
+region = "bottom_non_empty_lines(8)"
+visible_blocker = true
+any = [
+  { contains = ["Approve plan?"] },
+  { contains = ["계획 승인"] },
+  { contains = ["Do you want to proceed?"] },
+  { line_regex = ['\[[yY]/[nN]\]'] },
+]
+
+[[screen.rules]]
+id = "muse_planner_working"
+state = "working"
+priority = 900
+region = "bottom_non_empty_lines(8)"
+visible_working = true
+any = [
+  { contains = ["Planning..."] },
+  { contains = ["Drafting prompt"] },
+  { contains = ["esc to interrupt"] },
+]
+not = [
+  { contains = ["Approve plan?"] },
+  { contains = ["계획 승인"] },
+]
+
+[[screen.rules]]
+id = "muse_planner_idle"
+state = "idle"
+priority = 700
+region = "bottom_non_empty_lines(5)"
+visible_idle = true
+any = [
+  { line_regex = ['^\s*muse-planner>\s*'] },
+  { contains = ["Ready for prompt"] },
+  { contains = ["[PLAN]"] },
+]
+not = [
+  { contains = ["esc to interrupt"] },
+  { contains = ["Approve plan?"] },
+]

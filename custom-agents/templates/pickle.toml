@@ -1,0 +1,66 @@
+# Pickle (Media / Video / Storyboard Pipeline) custom agent definition for Hide (schema 1).
+# Wraps media/FFmpeg/MPS jobs under PGID isolation (`pgid-runner.mjs`) so cancelled or
+# timed-out renders never leak GPU/video orphan workers on M4 Pro macOS.
+# Emits OSC 7501 (`\x1b]7501;app=pickle:state=<idle|working|blocked|done|error>\x07`)
+# for native hide-holder state tracking, with [screen] rules below as fallback.
+schema = 1
+id = "pickle"
+name = "Pickle (Media Pipeline)"
+executables = ["pickle-runner", "pickle-media", "pickle"]
+aliases = ["pickle_media", "media_pipeline"]
+hooks = "none"
+
+[start]
+args = ["--pipeline", "media"]
+ready = "pickle_idle_prompt"
+
+[screen]
+version = "2026.12.11.1"
+min_engine_version = 2
+updated_at = "2026-12-11T00:00:00Z"
+
+[[screen.rules]]
+id = "pickle_approval_blocked"
+state = "blocked"
+priority = 950
+region = "bottom_non_empty_lines(8)"
+visible_blocker = true
+any = [
+  { contains = ["Confirm render"] },
+  { contains = ["렌더링 승인"] },
+  { contains = ["Do you want to proceed?"] },
+  { line_regex = ['\[[yY]/[nN]\]'] },
+]
+
+[[screen.rules]]
+id = "pickle_pipeline_working"
+state = "working"
+priority = 900
+region = "bottom_non_empty_lines(8)"
+visible_working = true
+any = [
+  { contains = ["Rendering"] },
+  { contains = ["Encoding"] },
+  { contains = ["Storyboard"] },
+  { contains = ["esc to interrupt"] },
+]
+not = [
+  { contains = ["Confirm render"] },
+  { contains = ["렌더링 승인"] },
+]
+
+[[screen.rules]]
+id = "pickle_idle_prompt"
+state = "idle"
+priority = 700
+region = "bottom_non_empty_lines(5)"
+visible_idle = true
+any = [
+  { line_regex = ['^\s*pickle>\s*'] },
+  { contains = ["Pipeline idle"] },
+  { contains = ["Ready for media job"] },
+]
+not = [
+  { contains = ["esc to interrupt"] },
+  { contains = ["Confirm render"] },
+]

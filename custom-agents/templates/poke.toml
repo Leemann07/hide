@@ -1,0 +1,67 @@
+# Poke (L3 Arbiter / Verification) custom agent definition for Hide (schema 1).
+# MoIM / OpenClaw REST & MCP bridge settings are passed via environment variables
+# (POKE_BRIDGE_URL, POKE_MCP_URL, OPENCLAW_GATEWAY_URL) or pgid-runner.mjs.
+# Emits OSC 7501 (`\x1b]7501;app=poke:state=<idle|working|blocked|done|error>\x07`)
+# for native hide-holder state tracking, with [screen] rules below as fallback.
+schema = 1
+id = "poke"
+name = "Poke (L3 Arbiter)"
+executables = ["poke-runner", "poke-arbiter", "poke"]
+aliases = ["poke_arbiter", "arbiter"]
+hooks = "none"
+
+[start]
+args = ["--bridge", "moim-openclaw"]
+ready = "poke_idle_prompt"
+
+[screen]
+version = "2026.12.11.1"
+min_engine_version = 2
+updated_at = "2026-12-11T00:00:00Z"
+
+[[screen.rules]]
+id = "poke_approval_blocked"
+state = "blocked"
+priority = 950
+region = "bottom_non_empty_lines(8)"
+visible_blocker = true
+any = [
+  { contains = ["[APPROVAL]"] },
+  { contains = ["Awaiting L3 approval"] },
+  { contains = ["Do you want to proceed?"] },
+  { contains = ["승인 대기"] },
+  { line_regex = ['\[[yY]/[nN]\]'] },
+]
+
+[[screen.rules]]
+id = "poke_arbiter_working"
+state = "working"
+priority = 900
+region = "bottom_non_empty_lines(8)"
+visible_working = true
+any = [
+  { contains = ["[ARBITER]"] },
+  { contains = ["Verifying"] },
+  { contains = ["esc to interrupt"] },
+]
+not = [
+  { contains = ["[APPROVAL]"] },
+  { contains = ["Awaiting L3 approval"] },
+]
+
+[[screen.rules]]
+id = "poke_idle_prompt"
+state = "idle"
+priority = 700
+region = "bottom_non_empty_lines(5)"
+visible_idle = true
+any = [
+  { line_regex = ['^\s*poke>\s*'] },
+  { contains = ["Ready for verification"] },
+  { contains = ["[DECISION]"] },
+  { contains = ["[SSOT]"] },
+]
+not = [
+  { contains = ["esc to interrupt"] },
+  { contains = ["[APPROVAL]"] },
+]
