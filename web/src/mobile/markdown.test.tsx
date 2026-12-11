@@ -46,7 +46,7 @@ describe("renderMarkdown", () => {
 
   it("keeps the words of a link whose words are its address, and opens the link's own target", () => {
     const address = "https://mail.naver.com/v2/read/0/108577";
-    expect(html(`링크: [${address}](${address})`)).toBe(`<p class="whitespace-pre-line">링크: <a href="${address}" target="_blank" rel="noopener noreferrer" class="text-file-blue underline underline-offset-2" data-markdown-html="a">${address}</a></p>`);
+    expect(html(`링크: [${address}](${address})`)).toBe(`<p class="mb-md whitespace-pre-line leading-(--reading-leading) last:mb-none">링크: <a href="${address}" target="_blank" rel="noopener noreferrer" class="text-file-blue underline underline-offset-2" data-markdown-html="a">${address}</a></p>`);
     expect(html("[https://a.example](https://b.example/)")).toMatch(/<a href="https:\/\/b.example\/"[^>]*>https:\/\/a.example<\/a>/);
   });
 

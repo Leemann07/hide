@@ -286,12 +286,12 @@ export const liveTheme = EditorView.theme({
   // Drawn HTML and images. The page's reset makes an image a block and strips
   // list and table styling, so each of those is put back to what HTML means.
   // The editor keeps a text's newlines (`pre-wrap`); HTML collapses them.
-  ".cm-md-html": { fontFamily: "var(--font-sans)", lineHeight: "1.5", whiteSpace: "normal" },
+  ".cm-md-html": { fontFamily: "var(--font-sans)", lineHeight: "var(--reading-leading)", whiteSpace: "normal" },
   ".cm-md-html pre": { whiteSpace: "pre-wrap" },
   ".cm-md-html-block": { display: "block" },
   ".cm-md-html img": { display: "inline-block", maxWidth: "100%", height: "auto", verticalAlign: "middle" },
   ".cm-md-html a[href]": { color: "var(--file-blue)", textDecoration: "underline" },
-  ".cm-md-html p, .cm-md-html ul, .cm-md-html ol, .cm-md-html table, .cm-md-html blockquote, .cm-md-html pre": { margin: "0 0 var(--spacing-sm)" },
+  ".cm-md-html p, .cm-md-html ul, .cm-md-html ol, .cm-md-html table, .cm-md-html blockquote, .cm-md-html pre": { margin: "0 0 var(--spacing-md)" },
   ".cm-md-html h1": { fontSize: "var(--text-editor-heading-1)", fontWeight: "600", lineHeight: "1.3", margin: "0 0 var(--spacing-sm)" },
   ".cm-md-html h2": { fontSize: "var(--text-editor-heading-2)", fontWeight: "600", lineHeight: "1.3", margin: "0 0 var(--spacing-sm)" },
   ".cm-md-html h3": { fontSize: "var(--text-editor-heading-3)", fontWeight: "600", lineHeight: "1.3", margin: "0 0 var(--spacing-sm)" },
@@ -313,7 +313,7 @@ export const liveTheme = EditorView.theme({
   // a word no line can break would make the table wider than the column; the
   // table never widens the column for it (`contain`), it scrolls sideways in
   // its own box, and every other line keeps wrapping at the column's edge.
-  ".cm-md-table": { display: "block", contain: "inline-size", padding: "var(--spacing-xs) 0", fontFamily: "var(--font-sans)", lineHeight: "1.5", whiteSpace: "normal" },
+  ".cm-md-table": { display: "block", contain: "inline-size", padding: "var(--spacing-xs) 0", fontFamily: "var(--font-sans)", lineHeight: "var(--reading-leading)", whiteSpace: "normal" },
   ".cm-md-table a[href]": { color: "var(--file-blue)", textDecoration: "underline" },
   ".cm-md-table code": { fontSize: "calc(var(--code-scale) * 1em)" },
   // A Mermaid diagram: centred in the column and never wider than it; it

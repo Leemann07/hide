@@ -79,7 +79,7 @@
 
 /* Font stacks are not numeric tokens; the terminal reads --font-mono at mount. */
 @theme {
-  --font-sans: Inter, Pretendard, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: Inter, Pretendard, "Apple SD Gothic Neo", -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
 }
 

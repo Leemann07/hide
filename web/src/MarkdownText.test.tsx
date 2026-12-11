@@ -151,7 +151,7 @@ it("keeps room around every chip from the words beside it, and gives Desk's line
   await act(async () => root.render(<TooltipProvider><MarkdownText text={text} size="chat" chips={chips} /></TooltipProvider>));
   await vi.waitFor(() => expect(host.querySelectorAll("[data-markdown-chip]")).toHaveLength(3));
   expect([...host.querySelectorAll("[data-markdown-chip]")].map((chip) => getComputedStyle(chip).margin)).toEqual(Array(3).fill("0 var(--spacing-xxs)"));
-  expect(getComputedStyle(host.querySelector(".cm-content")!).lineHeight).toBe("calc(var(--text-subhead) + var(--spacing-md))");
+  expect(getComputedStyle(host.querySelector(".cm-content")!).lineHeight).toBe("var(--reading-leading)");
 });
 
 it("draws a chip that arrives after the text was parsed over the Live plan's marks it covers", async () => {

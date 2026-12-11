@@ -236,12 +236,28 @@ export function generate(root = process.cwd()) {
   const accents = Object.entries(tokens)
     .filter(([name]) => name.startsWith('--accent-choice-'))
     .map(([name, token]) => `  ${JSON.stringify(name.slice('--accent-choice-'.length))}: ${JSON.stringify(color(token.value))},`);
+  const bgPresets = Object.entries(tokens)
+    .filter(([name]) => name.startsWith('--bg-choice-'))
+    .map(([name, token]) => `  ${JSON.stringify(name.slice('--bg-choice-'.length))}: ${JSON.stringify(color(token.value))},`);
+  const fgPresets = Object.entries(tokens)
+    .filter(([name]) => name.startsWith('--fg-choice-'))
+    .map(([name, token]) => `  ${JSON.stringify(name.slice('--fg-choice-'.length))}: ${JSON.stringify(color(token.value))},`);
   const ts = [
     '/* Generated from design/tokens.json by scripts/gen-tokens.mjs. Do not edit. */',
     '',
     '/** Each accent choice by name, with the value the core stores for it. */',
     'export const ACCENT_STORED_HEX = {',
     ...accents,
+    '} as const;',
+    '',
+    '/** Custom background presets generated from design/tokens.json. */',
+    'export const BG_PRESET_HEX = {',
+    ...bgPresets,
+    '} as const;',
+    '',
+    '/** Custom foreground presets generated from design/tokens.json. */',
+    'export const FG_PRESET_HEX = {',
+    ...fgPresets,
     '} as const;',
     '',
   ].join('\n');

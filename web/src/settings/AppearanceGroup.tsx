@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Actions } from "../actions";
+import { Button } from "../components/ui/button";
+import { ColorPicker } from "../components/ui/color-picker";
 import { Input } from "../components/ui/input";
 import { RadioGroup, RadioGroupItem } from "../components/ui/radio-group";
 import { Slider } from "../components/ui/slider";
@@ -7,7 +9,29 @@ import { Switch } from "../components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "../components/ui/toggle-group";
 import { Hint } from "../components/ui/tooltip";
 import { Group, Note, Row, Value } from "../components/settings-rows";
-import { ACCENT_STORED_HEX } from "../generated/accents";
+import { ACCENT_STORED_HEX, BG_PRESET_HEX, FG_PRESET_HEX } from "../generated/accents";
+import {
+  BG_PRESET_CHOICES,
+  BODY_FONT_CHOICES,
+  FG_PRESET_CHOICES,
+  LINE_HEIGHT_DEFAULT,
+  LINE_HEIGHT_MAX,
+  LINE_HEIGHT_MIN,
+  LINE_HEIGHT_STEP,
+  bgPresetNameOf,
+  computedCssHex,
+  fgPresetNameOf,
+  hasCustomAppearanceOverride,
+  resetCustomAppearance,
+  setCustomBackground,
+  setCustomBodyFont,
+  setCustomForeground,
+  setCustomLineHeight,
+  usableBodyFont,
+  useCustomAppearance,
+  type BgPresetId,
+  type FgPresetId,
+} from "../customAppearance";
 import { useInterfaceTranslation } from "../i18n/client";
 import { INTERFACE_LANGUAGES, LANGUAGE_NAMES, isInterfaceLanguage } from "../i18n/locale";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
@@ -149,6 +173,133 @@ function TerminalFontRow({ actions, onCommit }: { actions: Actions; onCommit: ()
   );
 }
 
+/** Local reading & color overrides: body font, line-height slider, background/text presets + pickers + reset. */
+function CustomReadingRows() {
+  const { t } = useInterfaceTranslation();
+  const custom = useCustomAppearance();
+  const [lineDraft, setLineDraft] = useState(custom.lineHeight);
+  useEffect(() => setLineDraft(custom.lineHeight), [custom.lineHeight]);
+  const chosenBg = bgPresetNameOf(custom.backgroundHex);
+  const chosenFg = fgPresetNameOf(custom.foregroundHex);
+  const bgPickerValue = custom.backgroundHex ?? computedCssHex("--background", BG_PRESET_HEX["warm-charcoal"]);
+  const fgPickerValue = custom.foregroundHex ?? computedCssHex("--foreground", FG_PRESET_HEX["soft-cream"]);
+  const hasOverride = hasCustomAppearanceOverride(custom);
+  return (
+    <>
+      <Row label={t("settings.bodyFont")} data-appearance-row="body-font">
+        <Select
+          value={custom.bodyFont}
+          onValueChange={(value) => setCustomBodyFont(usableBodyFont(value))}
+        >
+          <SelectTrigger aria-label={t("settings.bodyFont")} data-body-font={custom.bodyFont} className="w-(--size-settings-control-w)">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {BODY_FONT_CHOICES.map((fontId) => (
+              <SelectItem key={fontId} value={fontId} data-body-font-option={fontId}>
+                {t(`settings.bodyFont.${fontId}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Row>
+      <Row
+        label={t("settings.lineHeight")}
+        data-appearance-row="line-height"
+        detail={custom.lineHeight !== LINE_HEIGHT_DEFAULT ? (
+          <Button variant="text" size="inline" onClick={() => setCustomLineHeight(LINE_HEIGHT_DEFAULT)} data-line-height-reset="true">
+            {t("settings.customAppearanceReset")}
+          </Button>
+        ) : undefined}
+      >
+        <Slider
+          min={LINE_HEIGHT_MIN}
+          max={LINE_HEIGHT_MAX}
+          step={LINE_HEIGHT_STEP}
+          value={[lineDraft]}
+          aria-label={t("settings.lineHeightAria")}
+          data-line-height="true"
+          className="w-(--size-settings-control-w)"
+          onValueChange={([next]) => next !== undefined && setLineDraft(next)}
+          onValueCommit={([next]) => next !== undefined && setCustomLineHeight(next)}
+        />
+        <Value>{lineDraft.toFixed(2)}</Value>
+      </Row>
+      <Row label={t("settings.backgroundColor")} data-appearance-row="background-color">
+        <div className="flex items-center gap-sm">
+          <RadioGroup
+            aria-label={t("settings.backgroundColor")}
+            value={chosenBg ?? ""}
+            className="flex items-center gap-xs"
+            onValueChange={(name) => setCustomBackground(BG_PRESET_HEX[name as BgPresetId])}
+          >
+            {BG_PRESET_CHOICES.map((choice) => (
+              <Hint key={choice.id} label={t("settings.colorPresetName", { group: t("settings.backgroundColor"), name: t(`settings.backgroundColor.${choice.id}`) })}>
+                <RadioGroupItem
+                  value={choice.id}
+                  data-bg-preset={choice.id}
+                  className={`border-0 ${choice.swatch} ring-1 ring-border data-[state=checked]:ring-2 data-[state=checked]:ring-foreground [&_svg]:hidden`}
+                />
+              </Hint>
+            ))}
+          </RadioGroup>
+          <ColorPicker
+            aria-label={t("settings.backgroundColorPicker")}
+            data-bg-color-picker="true"
+            value={bgPickerValue}
+            onChange={(event) => setCustomBackground(event.target.value)}
+          />
+          {custom.backgroundHex ? (
+            <Button variant="ghost" size="sm" onClick={() => setCustomBackground(null)} data-bg-color-reset="true">
+              {t("settings.customAppearanceReset")}
+            </Button>
+          ) : null}
+        </div>
+      </Row>
+      <Row
+        label={t("settings.textColor")}
+        data-appearance-row="text-color"
+        detail={<Note>{t("settings.customAppearanceNote")}</Note>}
+      >
+        <div className="flex items-center gap-sm">
+          <RadioGroup
+            aria-label={t("settings.textColor")}
+            value={chosenFg ?? ""}
+            className="flex items-center gap-xs"
+            onValueChange={(name) => setCustomForeground(FG_PRESET_HEX[name as FgPresetId])}
+          >
+            {FG_PRESET_CHOICES.map((choice) => (
+              <Hint key={choice.id} label={t("settings.colorPresetName", { group: t("settings.textColor"), name: t(`settings.textColor.${choice.id}`) })}>
+                <RadioGroupItem
+                  value={choice.id}
+                  data-fg-preset={choice.id}
+                  className={`border-0 ${choice.swatch} ring-1 ring-border data-[state=checked]:ring-2 data-[state=checked]:ring-foreground [&_svg]:hidden`}
+                />
+              </Hint>
+            ))}
+          </RadioGroup>
+          <ColorPicker
+            aria-label={t("settings.textColorPicker")}
+            data-fg-color-picker="true"
+            value={fgPickerValue}
+            onChange={(event) => setCustomForeground(event.target.value)}
+          />
+          {custom.foregroundHex ? (
+            <Button variant="ghost" size="sm" onClick={() => setCustomForeground(null)} data-fg-color-reset="true">
+              {t("settings.customAppearanceReset")}
+            </Button>
+          ) : null}
+          {hasOverride ? (
+            <Button variant="outline" size="sm" onClick={() => resetCustomAppearance()} data-custom-appearance-reset-all="true">
+              {t("settings.customAppearanceReset")}
+            </Button>
+          ) : null}
+        </div>
+      </Row>
+    </>
+  );
+}
+
 /**
  * Language, color theme, mode, accent, interface text and terminal text, one
  * group (PRD settings-cleanup B2; hide-color-theme B1).
@@ -237,6 +388,7 @@ export function AppearanceGroup({ actions }: { actions: Actions }) {
           ))}
         </RadioGroup>
       </Row>
+      <CustomReadingRows />
       <TextSizeRow
         label={t("settings.interfaceText")}
         sliderLabel={t("settings.interfaceFontSize")}

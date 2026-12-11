@@ -30,19 +30,19 @@ import { useShellStore } from "./store";
 // listed later loses to an earlier one, hence the precedence.
 const prose = EditorView.theme({
   "&": { backgroundColor: "transparent", height: "auto" },
-  "&.cm-editor .cm-content": { fontFamily: "var(--font-sans)", fontSize: "var(--text-body)", lineHeight: "1.5", padding: "0" },
+  "&.cm-editor .cm-content": { fontFamily: "var(--font-sans)", fontSize: "var(--text-body)", lineHeight: "var(--reading-leading)", padding: "0" },
   ".cm-line": { padding: "0" },
+  ".cm-line.cm-md-gap": { height: "var(--spacing-md)", lineHeight: "var(--spacing-md)" },
   "&.cm-focused": { outline: "none" },
   // A chip in a line of words keeps room from the words beside it.
   "[data-markdown-chip]": { margin: "0 var(--spacing-xxs)" },
 });
 
 // Desk's conversation reads larger and looser than a panel (PRD
-// session-docs-and-assistant D-75): the subhead size at a leading that holds
-// a chip in a line (a session's, a file's, a mission's one-line chip) with
-// room above and below it (mission-106 answer, picture section 1).
+// session-docs-and-assistant D-75): the subhead size at the unified reading
+// leading so prose cards and conversations keep consistent vertical rhythm.
 const chat = EditorView.theme({
-  "&.cm-editor .cm-content": { fontSize: "var(--text-subhead)", lineHeight: "calc(var(--text-subhead) + var(--spacing-md))" },
+  "&.cm-editor .cm-content": { fontSize: "var(--text-subhead)", lineHeight: "var(--reading-leading)" },
 });
 
 /**

@@ -142,7 +142,7 @@ function block(node: SyntaxNode, source: Source, key: number): ReactNode {
   switch (name) {
     case "BulletList":
       return (
-        <ul key={key} className="list-disc space-y-xs pl-lg">
+        <ul key={key} className="mb-md list-disc space-y-xs pl-lg leading-(--reading-leading) last:mb-none">
           {blocks(node, source)}
         </ul>
       );
@@ -150,7 +150,7 @@ function block(node: SyntaxNode, source: Source, key: number): ReactNode {
       const mark = node.getChild("ListItem")?.getChild("ListMark");
       const start = mark ? Number.parseInt(text.slice(mark.from, mark.to), 10) : 1;
       return (
-        <ol key={key} start={Number.isFinite(start) ? start : 1} className="list-decimal space-y-xs pl-lg">
+        <ol key={key} start={Number.isFinite(start) ? start : 1} className="mb-md list-decimal space-y-xs pl-lg leading-(--reading-leading) last:mb-none">
           {blocks(node, source)}
         </ol>
       );
@@ -163,7 +163,7 @@ function block(node: SyntaxNode, source: Source, key: number): ReactNode {
       );
     case "Blockquote":
       return (
-        <blockquote key={key} className="space-y-xs border-l-2 border-border pl-md text-muted-foreground">
+        <blockquote key={key} className="mb-md space-y-xs border-l-2 border-border pl-md leading-(--reading-leading) text-muted-foreground last:mb-none">
           {blocks(node, source)}
         </blockquote>
       );
@@ -181,7 +181,7 @@ function block(node: SyntaxNode, source: Source, key: number): ReactNode {
     default:
       // A paragraph, a task, and anything the grammar knows that has no drawing of its own (raw HTML, a link reference).
       return (
-        <p key={key} className="whitespace-pre-line">
+        <p key={key} className="mb-md whitespace-pre-line leading-(--reading-leading) last:mb-none">
           {inline(node, source)}
         </p>
       );
@@ -597,7 +597,7 @@ function element(tag: Tag, children: ReactNode[], key: number): ReactNode {
     case "br":
       return <br key={key} />;
     case "p":
-      return <p key={key} className="whitespace-pre-line">{children}</p>;
+      return <p key={key} className="mb-md whitespace-pre-line leading-(--reading-leading) last:mb-none">{children}</p>;
     case "b":
     case "strong":
       return <strong key={key} className="font-semibold">{children}</strong>;
