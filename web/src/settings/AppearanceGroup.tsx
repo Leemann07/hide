@@ -18,8 +18,14 @@ import {
   LINE_HEIGHT_MAX,
   LINE_HEIGHT_MIN,
   LINE_HEIGHT_STEP,
+  TEXT_TONE_MAX,
+  TEXT_TONE_MIN,
   bgPresetNameOf,
   computedCssHex,
+  parseColorCode,
+  contrastRatio,
+  textToneOf,
+  withTextTone,
   fgPresetNameOf,
   hasCustomAppearanceOverride,
   resetCustomAppearance,
@@ -173,6 +179,38 @@ function TerminalFontRow({ actions, onCommit }: { actions: Actions; onCommit: ()
   );
 }
 
+function ColorCodeField({ value, label, data, onCommit }: {
+  value: string;
+  label: string;
+  data: string;
+  onCommit: (hex: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  const commit = () => {
+    const hex = parseColorCode(draft);
+    if (hex && hex !== value) onCommit(hex);
+    else setDraft(value);
+  };
+  return (
+    <Input
+      mono
+      value={draft}
+      maxLength={7}
+      spellCheck={false}
+      aria-label={label}
+      className="w-(--size-number-field-w)"
+      {...{ [data]: "true" }}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && !composingKey(event)) commit();
+        if (event.key === "Escape") setDraft(value);
+      }}
+    />
+  );
+}
+
 /** Local reading & color overrides: body font, line-height slider, background/text presets + pickers + reset. */
 function CustomReadingRows() {
   const { t } = useInterfaceTranslation();
@@ -184,6 +222,25 @@ function CustomReadingRows() {
   const bgPickerValue = custom.backgroundHex ?? computedCssHex("--background", BG_PRESET_HEX["warm-charcoal"]);
   const fgPickerValue = custom.foregroundHex ?? computedCssHex("--foreground", FG_PRESET_HEX["soft-cream"]);
   const hasOverride = hasCustomAppearanceOverride(custom);
+  const tone = textToneOf(fgPickerValue);
+  const [toneDraft, setToneDraft] = useState(tone);
+  const [toneField, setToneField] = useState(String(tone));
+  useEffect(() => {
+    setToneDraft(tone);
+    setToneField(String(tone));
+  }, [tone]);
+  const commitTone = (next: number) => {
+    const clamped = Math.min(TEXT_TONE_MAX, Math.max(TEXT_TONE_MIN, Math.round(next)));
+    setToneDraft(clamped);
+    setToneField(String(clamped));
+    if (clamped !== tone) setCustomForeground(withTextTone(fgPickerValue, clamped));
+  };
+  const commitToneField = () => {
+    const parsed = Number(toneField);
+    if (toneField.trim() === "" || !Number.isFinite(parsed)) setToneField(String(toneDraft));
+    else commitTone(parsed);
+  };
+  const toneContrast = contrastRatio(withTextTone(fgPickerValue, toneDraft), bgPickerValue);
   return (
     <>
       <Row label={t("settings.bodyFont")} data-appearance-row="body-font">
@@ -249,6 +306,7 @@ function CustomReadingRows() {
             value={bgPickerValue}
             onChange={(event) => setCustomBackground(event.target.value)}
           />
+          <ColorCodeField value={bgPickerValue} label={t("settings.backgroundColorCode")} data="data-bg-color-code" onCommit={setCustomBackground} />
           {custom.backgroundHex ? (
             <Button variant="ghost" size="sm" onClick={() => setCustomBackground(null)} data-bg-color-reset="true">
               {t("settings.customAppearanceReset")}
@@ -284,6 +342,7 @@ function CustomReadingRows() {
             value={fgPickerValue}
             onChange={(event) => setCustomForeground(event.target.value)}
           />
+          <ColorCodeField value={fgPickerValue} label={t("settings.textColorCode")} data="data-fg-color-code" onCommit={setCustomForeground} />
           {custom.foregroundHex ? (
             <Button variant="ghost" size="sm" onClick={() => setCustomForeground(null)} data-fg-color-reset="true">
               {t("settings.customAppearanceReset")}
@@ -295,6 +354,45 @@ function CustomReadingRows() {
             </Button>
           ) : null}
         </div>
+      </Row>
+      <Row
+        label={t("settings.textTone")}
+        data-appearance-row="text-tone"
+        detail={<Note data-text-tone-contrast={toneContrast.toFixed(1)}>{t("settings.textToneDetail", { ratio: toneContrast.toFixed(1) })}</Note>}
+      >
+        <Slider
+          min={TEXT_TONE_MIN}
+          max={TEXT_TONE_MAX}
+          step={1}
+          value={[toneDraft]}
+          aria-label={t("settings.textToneAria")}
+          data-text-tone="true"
+          className="w-(--size-settings-control-w)"
+          onValueChange={([next]) => {
+            if (next === undefined) return;
+            setToneDraft(next);
+            setToneField(String(next));
+          }}
+          onValueCommit={([next]) => next !== undefined && commitTone(next)}
+        />
+        <Input
+          mono
+          type="number"
+          inputMode="numeric"
+          min={TEXT_TONE_MIN}
+          max={TEXT_TONE_MAX}
+          step={1}
+          value={toneField}
+          aria-label={t("settings.textToneField")}
+          className="w-(--size-number-field-w)"
+          data-text-tone-field="true"
+          onChange={(event) => setToneField(event.target.value)}
+          onBlur={commitToneField}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !composingKey(event)) commitToneField();
+            if (event.key === "Escape") setToneField(String(toneDraft));
+          }}
+        />
       </Row>
     </>
   );

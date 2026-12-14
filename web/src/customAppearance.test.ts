@@ -101,3 +101,46 @@ describe("customAppearance", () => {
     expect(root.style.getPropertyValue("--foreground")).toBe("");
   });
 });
+
+describe("text tone", () => {
+  // Below about tone 7 sRGB has no 8-bit color but black (#010101 is already
+  // tone 7), so the exact round trip is checked over the range text uses.
+  it("reads a tone and sets it back to the same number for every preset and step", async () => {
+    const { textToneOf, withTextTone } = await import("./customAppearance");
+    const { FG_PRESET_HEX } = await import("./generated/accents");
+    for (const hex of Object.values(FG_PRESET_HEX)) {
+      for (let tone = 10; tone <= 99; tone += 1) expect(textToneOf(withTextTone(hex, tone))).toBe(tone);
+    }
+  });
+
+  it("keeps the color's hue: a warm cream stays warmer (more red than blue) when it is darkened", async () => {
+    const { withTextTone } = await import("./customAppearance");
+    const darker = withTextTone("#e7e4df", 60);
+    const [r, , b] = [1, 3, 5].map((at) => parseInt(darker.slice(at, at + 2), 16)) as [number, number, number];
+    expect(r).toBeGreaterThan(b);
+  });
+
+  it("clamps the tone to 0–100 and reaches black and white at the ends", async () => {
+    const { withTextTone } = await import("./customAppearance");
+    expect(withTextTone("#e7e4df", -20)).toBe("#000000");
+    expect(withTextTone("#e7e4df", 140)).toBe("#ffffff");
+  });
+
+  it("measures WCAG contrast either way round", async () => {
+    const { contrastRatio } = await import("./customAppearance");
+    expect(contrastRatio("#ffffff", "#000000")).toBeCloseTo(21, 5);
+    expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 5);
+    expect(contrastRatio("#1b1916", "#1b1916")).toBeCloseTo(1, 5);
+  });
+});
+
+describe("color code", () => {
+  it("reads #rrggbb, rrggbb and the short #rgb, and refuses anything else", async () => {
+    const { parseColorCode } = await import("./customAppearance");
+    expect(parseColorCode(" #E7E4DF ")).toBe("#e7e4df");
+    expect(parseColorCode("e7e4df")).toBe("#e7e4df");
+    expect(parseColorCode("#abc")).toBe("#aabbcc");
+    expect(parseColorCode("#12345g")).toBeNull();
+    expect(parseColorCode("")).toBeNull();
+  });
+});

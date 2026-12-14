@@ -178,6 +178,117 @@ export function applyCustomAppearance(prefs: CustomAppearance, root: HTMLElement
   }
 }
 
+// Text tone: a 0–100 number for how light the text color is, measured as
+// OKLCH lightness so equal steps look like equal steps. Changing the tone keeps
+// the color's own hue and warmth (soft cream stays cream) and moves only its
+// lightness; chroma is reduced only as far as sRGB needs to show it.
+export const TEXT_TONE_MIN = 0;
+export const TEXT_TONE_MAX = 100;
+
+function srgbToLinear(channel: number): number {
+  return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+}
+
+function linearToSrgb(channel: number): number {
+  return channel <= 0.0031308 ? channel * 12.92 : 1.055 * channel ** (1 / 2.4) - 0.055;
+}
+
+function hexToLinearRgb(hex: string): [number, number, number] {
+  const value = hex.replace("#", "");
+  return [0, 2, 4].map((at) => srgbToLinear(parseInt(value.slice(at, at + 2), 16) / 255)) as [number, number, number];
+}
+
+function linearRgbToOklab([r, g, b]: [number, number, number]): [number, number, number] {
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+
+function oklabToLinearRgb([lightness, a, b]: [number, number, number]): [number, number, number] {
+  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+}
+
+function inGamut(rgb: [number, number, number]): boolean {
+  return rgb.every((channel) => channel >= -1e-6 && channel <= 1 + 1e-6);
+}
+
+function linearRgbToHex(rgb: [number, number, number]): string {
+  const byte = (channel: number) => Math.round(linearToSrgb(Math.min(1, Math.max(0, channel))) * 255);
+  return `#${rgb.map((channel) => byte(channel).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** The 0–100 tone of a `#rrggbb` color (OKLCH lightness × 100, rounded). */
+export function textToneOf(hex: string): number {
+  return Math.round(linearRgbToOklab(hexToLinearRgb(hex))[0] * 100);
+}
+
+function hexAtLightness(a: number, b: number, lightness: number): string {
+  const at = (scale: number) => oklabToLinearRgb([lightness, a * scale, b * scale]);
+  if (inGamut(at(1))) return linearRgbToHex(at(1));
+  let low = 0;
+  let high = 1;
+  for (let step = 0; step < 24; step += 1) {
+    const mid = (low + high) / 2;
+    if (inGamut(at(mid))) low = mid;
+    else high = mid;
+  }
+  return linearRgbToHex(at(low));
+}
+
+/**
+ * `hex` with its lightness set to `tone` (0–100), keeping its hue; chroma
+ * shrinks only to stay inside sRGB. Near black one 8-bit step spans more than
+ * a tone, so nearby lightnesses are tried until the result reads back as the
+ * asked tone.
+ */
+export function withTextTone(hex: string, tone: number): string {
+  const target = Math.min(TEXT_TONE_MAX, Math.max(TEXT_TONE_MIN, Math.round(tone)));
+  const [, a, b] = linearRgbToOklab(hexToLinearRgb(hex));
+  const first = hexAtLightness(a, b, target / 100);
+  if (textToneOf(first) === target) return first;
+  for (let offset = 1; offset <= 6; offset += 1) {
+    for (const sign of [1, -1]) {
+      const lightness = Math.min(1, Math.max(0, (target + (sign * offset) / 10) / 100));
+      const candidate = hexAtLightness(a, b, lightness);
+      if (textToneOf(candidate) === target) return candidate;
+    }
+  }
+  return first;
+}
+
+/**
+ * A color typed as a code: `#rrggbb`, `rrggbb` or the short `#rgb`. It saves on
+ * Enter or leaving the field; anything else returns to the color in use.
+ */
+export function parseColorCode(text: string): string | null {
+  const value = text.trim().replace(/^#/, "").toLowerCase();
+  if (/^[0-9a-f]{6}$/.test(value)) return `#${value}`;
+  if (/^[0-9a-f]{3}$/.test(value)) return `#${[...value].map((digit) => digit + digit).join("")}`;
+  return null;
+}
+
+/** WCAG contrast ratio between two `#rrggbb` colors, e.g. 12.3 for 12.3:1. */
+export function contrastRatio(first: string, second: string): number {
+  const luminance = (hex: string) => {
+    const [r, g, b] = hexToLinearRgb(hex);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [light, dark] = [luminance(first), luminance(second)].sort((x, y) => y - x) as [number, number];
+  return (light + 0.05) / (dark + 0.05);
+}
+
 /** Reads the currently rendered hex for `--background` or `--foreground` for color picker initial values. */
 export function computedCssHex(variable: "--background" | "--foreground", fallback: string): string {
   if (typeof window === "undefined") return fallback;
